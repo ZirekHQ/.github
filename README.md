@@ -49,4 +49,4 @@ Set the four secrets at the organization level and grant the calling repositorie
 
 ### `project-sync.yaml`
 
-Adds new issues to the organization project board with Status Todo, moves assigned issues to In Progress, and moves issues that a same-repository pull request names with a closing keyword to In Review when the pull request opens. Pull requests from forks are skipped. Requires the `PROJECT_APP_CLIENT_ID` and `PROJECT_APP_PRIVATE_KEY` secrets.
+Adds new issues and same-repository pull requests to the organization project board with Status Todo, moves assigned issues to In Progress (adding them if missing), and moves issues that a same-repository pull request names with a closing keyword to In Review when the pull request opens. An existing Status is not reset to Todo. Pull requests from forks are skipped. Requires the `PROJECT_APP_CLIENT_ID` and `PROJECT_APP_PRIVATE_KEY` secrets.
