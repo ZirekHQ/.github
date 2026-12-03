@@ -30,10 +30,12 @@ jobs:
       (github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-latest
-    # Shared with on-assigned, so the status read below cannot interleave with its write.
+    # Same-repository Status jobs share the item's group, so their reads and writes cannot interleave.
+    # `queue: max` stops a third run from cancelling a pending one.
     concurrency:
       group: project-sync-${{ github.repository }}-${{ github.event.issue.number || github.event.pull_request.number }}
       cancel-in-progress: false
+      queue: max
     steps:
       - name: Create project-sync App token
         id: app-token
@@ -70,6 +72,7 @@ jobs:
     concurrency:
       group: project-sync-${{ github.repository }}-${{ github.event.issue.number }}
       cancel-in-progress: false
+      queue: max
     steps:
       - name: Create project-sync App token
         id: app-token
@@ -94,7 +97,7 @@ jobs:
             [ -n "$STATUS" ] && break
             sleep 5
           done
-          # Read again: a closing PR may have moved the item to In Review during the wait.
+          # Read again: a PR in another repository is outside this concurrency group.
           STATUS=$(gh api graphql -f query="$STATUS_QUERY" -f id="$ITEM_ID" --jq '.data.node.fieldValueByName.name // empty')
           if [ "$STATUS" = "In Review" ]; then
             echo "Item is already In Review; leaving it."
@@ -106,7 +109,7 @@ jobs:
             --field-id "$STATUS_FIELD_ID" \
             --single-select-option-id "$IN_PROGRESS_OPTION_ID"
 
-  on-pr-opened:
+  pr-closing-issues:
     # Fork PRs never receive repo secrets on `pull_request`, and this org's zizmor
     # policy blanket-blocks `pull_request_target`; fork-originated PRs are
     # skipped here rather than failing on empty App secrets.
@@ -114,6 +117,8 @@ jobs:
       github.event_name == 'pull_request' && github.event.action == 'opened' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    outputs:
+      issues: ${{ steps.closing.outputs.issues }}
     steps:
       - name: Create project-sync App token
         id: app-token
@@ -121,10 +126,10 @@ jobs:
         with:
           client-id: ${{ secrets.PROJECT_APP_CLIENT_ID }}
           private-key: ${{ secrets.PROJECT_APP_PRIVATE_KEY }}
-          permission-organization-projects: write
           permission-issues: read
           permission-pull-requests: read
-      - name: Move closing-referenced issues to In Review
+      - name: List closing-referenced issues
+        id: closing
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           REPO: ${{ github.repository }}
@@ -134,45 +139,72 @@ jobs:
           OWNER="${REPO%%/*}"
           NAME="${REPO##*/}"
 
-          ISSUE_IDS=$(gh api graphql -f query='
+          ISSUES=$(gh api graphql -f query='
             query($owner: String!, $name: String!, $number: Int!) {
               repository(owner: $owner, name: $name) {
                 pullRequest(number: $number) {
                   closingIssuesReferences(first: 20) {
-                    nodes { id }
+                    nodes { id number repository { nameWithOwner } }
                   }
                 }
               }
             }' -f owner="$OWNER" -f name="$NAME" -F number="$PR_NUMBER" \
-            --jq ".data.repository.pullRequest.closingIssuesReferences.nodes[].id")
+            --jq ".data.repository.pullRequest.closingIssuesReferences.nodes | tojson")
 
-          if [ -z "$ISSUE_IDS" ]; then
+          if [ "$ISSUES" = "[]" ]; then
             echo "This PR doesn't close any issue via a closing keyword; nothing to do."
+          fi
+          echo "issues=$ISSUES" >> "$GITHUB_OUTPUT"
+
+  on-pr-opened:
+    needs: pr-closing-issues
+    # An empty matrix fails the run, so a PR that closes nothing skips the job.
+    if: needs.pr-closing-issues.outputs.issues != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        issue: ${{ fromJSON(needs.pr-closing-issues.outputs.issues) }}
+    # The same group name on-assigned uses for this issue.
+    concurrency:
+      group: project-sync-${{ matrix.issue.repository.nameWithOwner }}-${{ matrix.issue.number }}
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - name: Create project-sync App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.PROJECT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PROJECT_APP_PRIVATE_KEY }}
+          permission-organization-projects: write
+          permission-issues: read
+      - name: Move the closing-referenced issue to In Review
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          CONTENT_NODE_ID: ${{ matrix.issue.id }}
+        run: |
+          set -euo pipefail
+          ITEM_ID=$(gh api graphql -f query='
+            query($id: ID!) {
+              node(id: $id) {
+                ... on Issue {
+                  projectItems(first: 20) {
+                    nodes { id project { number } }
+                  }
+                }
+              }
+            }' -f id="$CONTENT_NODE_ID" \
+            --jq ".data.node.projectItems.nodes[] | select(.project.number == ${PROJECT_NUMBER}) | .id" \
+            | head -n1)
+
+          if [ -z "$ITEM_ID" ]; then
+            echo "::warning::No Project item found for issue $CONTENT_NODE_ID (project #$PROJECT_NUMBER); skipping."
             exit 0
           fi
 
-          for CONTENT_NODE_ID in $ISSUE_IDS; do
-            ITEM_ID=$(gh api graphql -f query='
-              query($id: ID!) {
-                node(id: $id) {
-                  ... on Issue {
-                    projectItems(first: 20) {
-                      nodes { id project { number } }
-                    }
-                  }
-                }
-              }' -f id="$CONTENT_NODE_ID" \
-              --jq ".data.node.projectItems.nodes[] | select(.project.number == ${PROJECT_NUMBER}) | .id" \
-              | head -n1)
-
-            if [ -z "$ITEM_ID" ]; then
-              echo "::warning::No Project item found for issue $CONTENT_NODE_ID (project #$PROJECT_NUMBER); skipping."
-              continue
-            fi
-
-            gh project item-edit \
-              --id "$ITEM_ID" \
-              --project-id "$PROJECT_ID" \
-              --field-id "$STATUS_FIELD_ID" \
-              --single-select-option-id "$IN_REVIEW_OPTION_ID"
-          done
+          gh project item-edit \
+            --id "$ITEM_ID" \
+            --project-id "$PROJECT_ID" \
+            --field-id "$STATUS_FIELD_ID" \
+            --single-select-option-id "$IN_REVIEW_OPTION_ID"
