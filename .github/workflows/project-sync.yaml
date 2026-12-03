@@ -94,6 +94,12 @@ jobs:
             [ -n "$STATUS" ] && break
             sleep 5
           done
+          # Read again: a closing PR may have moved the item to In Review during the wait.
+          STATUS=$(gh api graphql -f query="$STATUS_QUERY" -f id="$ITEM_ID" --jq '.data.node.fieldValueByName.name // empty')
+          if [ "$STATUS" = "In Review" ]; then
+            echo "Item is already In Review; leaving it."
+            exit 0
+          fi
           gh project item-edit \
             --id "$ITEM_ID" \
             --project-id "$PROJECT_ID" \
