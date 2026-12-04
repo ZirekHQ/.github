@@ -144,7 +144,7 @@ jobs:
               repository(owner: $owner, name: $name) {
                 pullRequest(number: $number) {
                   closingIssuesReferences(first: 20) {
-                    nodes { id number repository { nameWithOwner } }
+                    nodes { id number url repository { nameWithOwner } }
                   }
                 }
               }
@@ -179,6 +179,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
           HEAD_REF: ${{ github.head_ref }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
           set -euo pipefail
@@ -198,6 +199,10 @@ jobs:
             }' -f owner="$OWNER" -f name="$NAME" -F number="$PR_NUMBER" \
             --jq ".data.repository.pullRequest.closingIssuesReferences.nodes[] | select(.repository.nameWithOwner == \"$REPO\") | .number")
           BRANCH_ISSUE=$(printf '%s\n' "$HEAD_REF" | sed -nE 's#^[^/]+/([0-9]+)_.*#\1#p')
+          # The branch ID counts only when the title or body also cites `#N`; otherwise `chore/2026_x` would assign issue 2026.
+          if [ -n "$BRANCH_ISSUE" ] && ! grep -qE "(^|[^[:alnum:]/._-])#${BRANCH_ISSUE}([^0-9]|$)" <<< "$PR_TITLE"$'\n'"${PR_BODY:-}"; then
+            BRANCH_ISSUE=""
+          fi
           BODY_REFS=$(printf '%s\n' "${PR_BODY:-}" | grep -oiE '\brefs?:?[[:space:]]+#[0-9]+([[:space:]]*,[[:space:]]*#[0-9]+)*' | grep -oE '[0-9]+' || true)
           ISSUES=$(printf '%s\n' "$CLOSING" "$BRANCH_ISSUE" "$BODY_REFS" | grep -E '^[0-9]+$' | sort -un || true)
 
@@ -225,7 +230,10 @@ jobs:
               echo "#$NUMBER: $STATE; not assigning."
               continue
             fi
-            gh api -X POST "repos/$REPO/issues/$NUMBER/assignees" -f "assignees[]=$AUTHOR" --silent
+            if ! gh api -X POST "repos/$REPO/issues/$NUMBER/assignees" -f "assignees[]=$AUTHOR" --silent; then
+              echo "::warning::Could not assign $AUTHOR to #$NUMBER."
+              continue
+            fi
             echo "#$NUMBER: assigned $AUTHOR."
           done
 
@@ -255,27 +263,17 @@ jobs:
       - name: Move the closing-referenced issue to In Review
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          CONTENT_NODE_ID: ${{ matrix.issue.id }}
+          ISSUE_URL: ${{ matrix.issue.url }}
         run: |
           set -euo pipefail
-          ITEM_ID=$(gh api graphql -f query='
-            query($id: ID!) {
-              node(id: $id) {
-                ... on Issue {
-                  projectItems(first: 20) {
-                    nodes { id project { number } }
-                  }
-                }
-              }
-            }' -f id="$CONTENT_NODE_ID" \
-            --jq ".data.node.projectItems.nodes[] | select(.project.number == ${PROJECT_NUMBER}) | .id" \
-            | head -n1)
-
-          if [ -z "$ITEM_ID" ]; then
-            echo "::warning::No Project item found for issue $CONTENT_NODE_ID (project #$PROJECT_NUMBER); skipping."
-            exit 0
-          fi
-
+          # item-add adds the issue if it is missing and returns the existing item ID otherwise.
+          ITEM_ID=$(gh project item-add "$PROJECT_NUMBER" --owner ZirekHQ --url "$ISSUE_URL" --format json --jq '.id')
+          # The board's "Item added" automation writes Todo shortly after an add; write after it, not before.
+          for _ in 1 2 3 4 5 6; do
+            STATUS=$(gh api graphql -f query="$STATUS_QUERY" -f id="$ITEM_ID" --jq '.data.node.fieldValueByName.name // empty')
+            [ -n "$STATUS" ] && break
+            sleep 5
+          done
           gh project item-edit \
             --id "$ITEM_ID" \
             --project-id "$PROJECT_ID" \
