@@ -187,12 +187,13 @@ jobs:
           NAME="${REPO##*/}"
 
           # The token covers this repository only, so cross-repository closing references are left out.
-          CLOSING=$(gh api graphql -f query='
-            query($owner: String!, $name: String!, $number: Int!) {
+          CLOSING=$(gh api graphql --paginate -f query='
+            query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
               repository(owner: $owner, name: $name) {
                 pullRequest(number: $number) {
-                  closingIssuesReferences(first: 20) {
+                  closingIssuesReferences(first: 100, after: $endCursor) {
                     nodes { number repository { nameWithOwner } }
+                    pageInfo { hasNextPage endCursor }
                   }
                 }
               }
