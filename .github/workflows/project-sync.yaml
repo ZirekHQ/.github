@@ -156,6 +156,79 @@ jobs:
           fi
           echo "issues=$ISSUES" >> "$GITHUB_OUTPUT"
 
+  pr-autoassign:
+    # Assigning fires `issues: assigned`, so on-assigned moves each issue to In Progress.
+    if: >-
+      github.event_name == 'pull_request' && github.event.action == 'opened' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create project-sync App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.PROJECT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PROJECT_APP_PRIVATE_KEY }}
+          permission-issues: write
+          permission-pull-requests: read
+      - name: Assign the PR author to the unassigned issues the PR works on
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          HEAD_REF: ${{ github.head_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          set -euo pipefail
+          OWNER="${REPO%%/*}"
+          NAME="${REPO##*/}"
+
+          # The token covers this repository only, so cross-repository closing references are left out.
+          CLOSING=$(gh api graphql -f query='
+            query($owner: String!, $name: String!, $number: Int!) {
+              repository(owner: $owner, name: $name) {
+                pullRequest(number: $number) {
+                  closingIssuesReferences(first: 20) {
+                    nodes { number repository { nameWithOwner } }
+                  }
+                }
+              }
+            }' -f owner="$OWNER" -f name="$NAME" -F number="$PR_NUMBER" \
+            --jq ".data.repository.pullRequest.closingIssuesReferences.nodes[] | select(.repository.nameWithOwner == \"$REPO\") | .number")
+          BRANCH_ISSUE=$(printf '%s\n' "$HEAD_REF" | sed -nE 's#^[^/]+/([0-9]+)_.*#\1#p')
+          BODY_REFS=$(printf '%s\n' "${PR_BODY:-}" | grep -oiE '\brefs?:?[[:space:]]+#[0-9]+([[:space:]]*,[[:space:]]*#[0-9]+)*' | grep -oE '[0-9]+' || true)
+          ISSUES=$(printf '%s\n' "$CLOSING" "$BRANCH_ISSUE" "$BODY_REFS" | grep -E '^[0-9]+$' | sort -un || true)
+
+          if [ -z "$ISSUES" ]; then
+            echo "The PR names no issue in its branch, closing keywords or Refs; nothing to assign."
+            exit 0
+          fi
+
+          for NUMBER in $ISSUES; do
+            # A number can name a PR or nothing at all; only open, unassigned issues get the author.
+            if ! STATE=$(gh api graphql -f query='
+              query($owner: String!, $name: String!, $number: Int!) {
+                repository(owner: $owner, name: $name) {
+                  issueOrPullRequest(number: $number) {
+                    __typename
+                    ... on Issue { state assignees { totalCount } }
+                  }
+                }
+              }' -f owner="$OWNER" -f name="$NAME" -F number="$NUMBER" \
+              --jq '.data.repository.issueOrPullRequest | "\(.__typename) \(.state) \(.assignees.totalCount)"'); then
+              echo "::warning::Could not look up #$NUMBER; not assigning."
+              continue
+            fi
+            if [ "$STATE" != "Issue OPEN 0" ]; then
+              echo "#$NUMBER: $STATE; not assigning."
+              continue
+            fi
+            gh api -X POST "repos/$REPO/issues/$NUMBER/assignees" -f "assignees[]=$AUTHOR" --silent
+            echo "#$NUMBER: assigned $AUTHOR."
+          done
+
   on-pr-opened:
     needs: pr-closing-issues
     # An empty matrix fails the run, so a PR that closes nothing skips the job.
