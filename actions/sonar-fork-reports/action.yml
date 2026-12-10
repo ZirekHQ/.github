@@ -1,0 +1,44 @@
+name: Sonar fork reports
+description: >-
+  Uploads the named coverage reports from a fork pull request's workspace as the
+  `sonar-fork-reports` artifact that the `sonar-fork-scan.yaml` reusable workflow reads.
+inputs:
+  reports:
+    description: >-
+      Newline-separated report paths relative to the workspace. List the same paths as the
+      scan workflow's `reports` input.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Archive the reports
+      shell: bash
+      env:
+        REPORTS: ${{ inputs.reports }}
+      run: |
+        set -euo pipefail
+        paths=()
+        while IFS= read -r path; do
+          [ -z "$path" ] && continue
+          if [[ ! "$path" =~ ^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$ ]] || [[ "/$path/" == */../* ]] || [[ "$path/" == .git/* ]]; then
+            echo "::error::Report path '$path' must be relative, outside .git, and use only A-Z a-z 0-9 . _ - /"
+            exit 1
+          fi
+          if [ ! -f "$path" ] || [ -L "$path" ]; then
+            echo "::error::Report '$path' is missing or not a regular file"
+            exit 1
+          fi
+          paths+=("$path")
+        done < <(printf '%s\n' "$REPORTS" | tr -d '[:blank:]\r')
+        if [ "${#paths[@]}" -eq 0 ]; then
+          echo "::error::The reports input names no report"
+          exit 1
+        fi
+        tar -czf "$RUNNER_TEMP/sonar-fork-reports.tar.gz" -- "${paths[@]}"
+
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: sonar-fork-reports
+        path: ${{ runner.temp }}/sonar-fork-reports.tar.gz
+        if-no-files-found: error
+        retention-days: 7
