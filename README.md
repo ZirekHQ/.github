@@ -53,7 +53,9 @@ Scans a fork pull request with SonarQube Cloud. Fork pull requests get no reposi
 workflows. The caller's coverage workflow builds the fork on `pull_request` without secrets and uploads its reports with
 the `sonar-fork-reports` action. This reusable workflow then runs on `workflow_run` with `SONAR_TOKEN` and never
 executes fork code. It fetches the pull request head from the base repository and takes only the named reports from the
-artifact. It also replaces `sonar-project.properties` with the default branch's copy. It posts the result to the pull
+artifact. It also replaces `sonar-project.properties` with the default branch's copy, and deletes the fork's
+`rust-toolchain`, `rust-toolchain.toml`, `.cargo/config` and `.cargo/config.toml` files so the scanner's Rust analysis cannot run a binary the
+fork names. It posts the result to the pull
 request's head commit as the `SonarCloud Code Analysis` status. An owner, member or collaborator can re-run the scan by
 commenting `/sonar` on the pull request. Same-repository pull requests are skipped; the caller's own `sonar.yaml` scans
 them. Inputs: `project-key` and `reports` (required), `binaries` (default empty), `coverage-workflow` (default
