@@ -206,6 +206,9 @@ jobs:
           git -C workspace checkout -q --detach "$HEAD_SHA"
           # A committed symlink would pull runner files into the analysis or redirect a copy below.
           find workspace -path workspace/.git -prune -o -type l -exec rm -f {} +
+          # rustup and cargo read these from the checkout, and they can name a binary the fork ships.
+          find workspace -path workspace/.git -prune -o -type f \( -name rust-toolchain -o -name rust-toolchain.toml \
+            -o -path '*/.cargo/config' -o -path '*/.cargo/config.toml' \) -exec rm -f {} +
 
       # The scanner parses .class files as data; it never loads or runs them.
       - name: Copy the class files into the checkout
