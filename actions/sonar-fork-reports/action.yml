@@ -26,8 +26,8 @@ runs:
       run: |
         set -euo pipefail
         valid_path() {
-          if [[ ! "$1" =~ ^[A-Za-z0-9._][A-Za-z0-9._-]*(/[A-Za-z0-9._-]+)*$ ]] || [[ "/$1/" == */../* ]] || [[ "$1/" == .git/* ]]; then
-            echo "::error::Path '$1' must be relative, outside .git, not start with -, and use only A-Z a-z 0-9 . _ - /"
+          if [[ ! "$1" =~ ^[A-Za-z0-9._][A-Za-z0-9._-]*(/[A-Za-z0-9._-]+)*$ ]] || [[ "/$1/" == */./* ]] || [[ "/$1/" == */../* ]] || [[ "$1/" == .git/* ]]; then
+            echo "::error::Path '$1' must be relative, have no . or .. segment, be outside .git, not start with -, and use only A-Z a-z 0-9 . _ - /"
             exit 1
           fi
         }

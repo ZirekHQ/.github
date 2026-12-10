@@ -208,7 +208,6 @@ jobs:
           find workspace -path workspace/.git -prune -o -type l -exec rm -f {} +
 
       # The scanner parses .class files as data; it never loads or runs them.
-      # Runs before the report copy, because clearing a binary directory would delete a report inside it.
       - name: Copy the class files into the checkout
         if: steps.run.outputs.id != '' && inputs.binaries != ''
         env:
@@ -220,17 +219,21 @@ jobs:
           mkdir -p "$tree"
           while IFS= read -r dir; do
             [ -z "$dir" ] && continue
-            if [[ ! "$dir" =~ ^[A-Za-z0-9._][A-Za-z0-9._-]*(/[A-Za-z0-9._-]+)*$ ]] || [[ "/$dir/" == */../* ]] || [[ "$dir/" == .git/* ]]; then
-              echo "::error::Binary directory '$dir' must be relative, outside .git, not start with -, and use only A-Z a-z 0-9 . _ - /"
+            if [[ ! "$dir" =~ ^[A-Za-z0-9._][A-Za-z0-9._-]*(/[A-Za-z0-9._-]+)*$ ]] || [[ "/$dir/" == */./* ]] || [[ "/$dir/" == */../* ]] || [[ "$dir/" == .git/* ]]; then
+              echo "::error::Binary directory '$dir' must be relative, have no . or .. segment, be outside .git, not start with -, and use only A-Z a-z 0-9 . _ - /"
               exit 1
             fi
             if ! tar -xzf "$ARCHIVE" -C "$tree" --no-same-owner --no-same-permissions --wildcards -- "$dir/*.class" \
-              || [ ! -d "$tree/$dir" ] || [ -L "$tree/$dir" ]; then
+              || [ ! -d "$tree/$dir" ] || [ -L "$tree/$dir" ] \
+              || [ -z "$(find "$tree/$dir" -type f -name '*.class' -print -quit)" ]; then
               echo "::error::Binary directory '$dir' holds no .class file in the artifact or failed to extract"
               exit 1
             fi
+            # A class file the fork committed must not stand in for the one its build produced.
+            if [ -d "workspace/$dir" ]; then
+              find "workspace/$dir" -type f -name '*.class' -delete
+            fi
             # Copy regular files only: find does not follow a symlink the archive planted.
-            rm -rf "workspace/$dir"
             (cd "$tree" && find "$dir" -type f -name '*.class' -exec cp --parents -t "$GITHUB_WORKSPACE/workspace" -- {} +)
           done < <(printf '%s\n' "$BINARIES" | tr -d '[:blank:]\r')
 
@@ -246,8 +249,8 @@ jobs:
           count=0
           while IFS= read -r path; do
             [ -z "$path" ] && continue
-            if [[ ! "$path" =~ ^[A-Za-z0-9._][A-Za-z0-9._-]*(/[A-Za-z0-9._-]+)*$ ]] || [[ "/$path/" == */../* ]] || [[ "$path/" == .git/* ]]; then
-              echo "::error::Report path '$path' must be relative, outside .git, not start with -, and use only A-Z a-z 0-9 . _ - /"
+            if [[ ! "$path" =~ ^[A-Za-z0-9._][A-Za-z0-9._-]*(/[A-Za-z0-9._-]+)*$ ]] || [[ "/$path/" == */./* ]] || [[ "/$path/" == */../* ]] || [[ "$path/" == .git/* ]]; then
+              echo "::error::Report path '$path' must be relative, have no . or .. segment, be outside .git, not start with -, and use only A-Z a-z 0-9 . _ - /"
               exit 1
             fi
             # Extract one named member at a time: the fork chose every other path in the archive.
