@@ -269,11 +269,12 @@ jobs:
             -Dsonar.scm.revision=${{ steps.pr.outputs.head_sha }}
             -Dsonar.qualitygate.wait=true
             -Dsonar.qualitygate.timeout=300
+            -Dsonar.sca.enabled=false
 
       # workflow_run and issue_comment runs belong to the default branch's tip, so the required
       # check on the pull request's head commit gets its result only from this status.
       - name: Post the result to the pull request's head commit
-        if: always() && steps.run.outputs.id != ''
+        if: ${{ !cancelled() && steps.run.outputs.id != '' }}
         env:
           PR_NUMBER: ${{ steps.pr.outputs.number }}
           HEAD_SHA: ${{ steps.pr.outputs.head_sha }}

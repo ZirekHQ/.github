@@ -109,7 +109,10 @@ concurrency:
   group: >-
     ${{ github.event_name == 'workflow_run'
     && format('sonar-fork-scan-run-{0}', github.event.workflow_run.head_sha)
-    || format('sonar-fork-scan-{0}-{1}', github.event.issue.number, startsWith(github.event.comment.body, '/sonar') && 'sonar' || github.event.comment.id) }}
+    || format('sonar-fork-scan-{0}-{1}', github.event.issue.number,
+    startsWith(github.event.comment.body, '/sonar')
+    && contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
+    && 'sonar' || github.event.comment.id) }}
   cancel-in-progress: true
 
 jobs:
@@ -127,8 +130,13 @@ jobs:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 ```
 
-The concurrency group keys `/sonar` comments by pull request and every other comment by its own ID, so an unrelated
-comment cannot cancel a running scan.
+The concurrency group keys `/sonar` comments from owners, members and collaborators by pull request, and every other
+comment by its own ID, so an unrelated or unauthorized comment cannot cancel a running scan.
+
+The scan passes no coverage property to the scanner. The default branch's `sonar-project.properties` must point the
+language's coverage property at the reports, for example `sonar.python.coverage.reportPaths=coverage.xml`. The scan
+disables Sonar's software composition analysis (SCA), because SCA can run a fork's build tool, such as `mvnw`. The
+fetch is anonymous, so the caller must be a public repository.
 
 ### `project-sync.yaml`
 
