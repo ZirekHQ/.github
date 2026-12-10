@@ -56,8 +56,8 @@ executes fork code. It fetches the pull request head from the base repository an
 artifact. It also replaces `sonar-project.properties` with the default branch's copy. It posts the result to the pull
 request's head commit as the `SonarCloud Code Analysis` status. An owner, member or collaborator can re-run the scan by
 commenting `/sonar` on the pull request. Same-repository pull requests are skipped; the caller's own `sonar.yaml` scans
-them. Inputs: `project-key` and `reports` (required), `coverage-workflow` (default `sonar-fork-coverage.yaml`),
-`organization` (default `zirekhq`), `base-branch` (default `main`) and `status-context`.
+them. Inputs: `project-key` and `reports` (required), `binaries` (default empty), `coverage-workflow` (default
+`sonar-fork-coverage.yaml`), `organization` (default `zirekhq`), `base-branch` (default `main`) and `status-context`.
 
 The coverage workflow, `.github/workflows/sonar-fork-coverage.yaml`, keeps the repository's own build steps:
 
@@ -137,6 +137,11 @@ The scan passes no coverage property to the scanner. The default branch's `sonar
 language's coverage property at the reports, for example `sonar.python.coverage.reportPaths=coverage.xml`. The scan
 disables Sonar's software composition analysis (SCA), because SCA can run a fork's build tool, such as `mvnw`. The
 fetch is anonymous, so the caller must be a public repository.
+
+Java analysis needs compiled classes. Name the directories that `sonar.java.binaries` and `sonar.java.test.binaries`
+point at in the `binaries` input of both the action and the scan, for example `build/classes/java/main`. The scan takes
+only the `.class` files under those directories from the artifact. The scanner reads them as data and never runs them.
+Each named directory must hold at least one `.class` file, or the run fails.
 
 ### `project-sync.yaml`
 

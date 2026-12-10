@@ -1,8 +1,9 @@
 name: Sonar fork scan (reusable)
 
 # Runs with SONAR_TOKEN for fork pull requests, so no step may execute anything from the fork.
-# Only the named reports come from the fork-built artifact; the sources are fetched from the base
-# repository, and sonar-project.properties comes from the default branch.
+# Only the named reports and the .class files under the named binary directories come from the
+# fork-built artifact; the sources are fetched from the base repository, and
+# sonar-project.properties comes from the default branch.
 
 on:
   workflow_call:
@@ -17,6 +18,13 @@ on:
           `sonar-fork-reports` action uploaded them.
         required: true
         type: string
+      binaries:
+        description: >-
+          Newline-separated directory paths relative to the repository root whose `.class` files the Java
+          analysis reads, as the `sonar-fork-reports` action uploaded them.
+        required: false
+        type: string
+        default: ""
       coverage-workflow:
         description: File name of the caller's workflow that runs the `sonar-fork-reports` action.
         required: false
@@ -199,6 +207,33 @@ jobs:
           # A committed symlink would pull runner files into the analysis or redirect a copy below.
           find workspace -path workspace/.git -prune -o -type l -exec rm -f {} +
 
+      # The scanner parses .class files as data; it never loads or runs them.
+      # Runs before the report copy, because clearing a binary directory would delete a report inside it.
+      - name: Copy the class files into the checkout
+        if: steps.run.outputs.id != '' && inputs.binaries != ''
+        env:
+          BINARIES: ${{ inputs.binaries }}
+          ARCHIVE: ${{ runner.temp }}/sonar-fork-reports/sonar-fork-reports.tar.gz
+        run: |
+          set -euo pipefail
+          tree="$RUNNER_TEMP/sonar-fork-class-tree"
+          mkdir -p "$tree"
+          while IFS= read -r dir; do
+            [ -z "$dir" ] && continue
+            if [[ ! "$dir" =~ ^[A-Za-z0-9._][A-Za-z0-9._-]*(/[A-Za-z0-9._-]+)*$ ]] || [[ "/$dir/" == */../* ]] || [[ "$dir/" == .git/* ]]; then
+              echo "::error::Binary directory '$dir' must be relative, outside .git, not start with -, and use only A-Z a-z 0-9 . _ - /"
+              exit 1
+            fi
+            if ! tar -xzf "$ARCHIVE" -C "$tree" --no-same-owner --no-same-permissions --wildcards -- "$dir/*.class" \
+              || [ ! -d "$tree/$dir" ] || [ -L "$tree/$dir" ]; then
+              echo "::error::Binary directory '$dir' holds no .class file in the artifact or failed to extract"
+              exit 1
+            fi
+            # Copy regular files only: find does not follow a symlink the archive planted.
+            rm -rf "workspace/$dir"
+            (cd "$tree" && find "$dir" -type f -name '*.class' -exec cp --parents -t "$GITHUB_WORKSPACE/workspace" -- {} +)
+          done < <(printf '%s\n' "$BINARIES" | tr -d '[:blank:]\r')
+
       - name: Copy the reports into the checkout
         if: steps.run.outputs.id != ''
         env:
@@ -211,8 +246,8 @@ jobs:
           count=0
           while IFS= read -r path; do
             [ -z "$path" ] && continue
-            if [[ ! "$path" =~ ^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$ ]] || [[ "/$path/" == */../* ]] || [[ "$path/" == .git/* ]]; then
-              echo "::error::Report path '$path' must be relative, outside .git, and use only A-Z a-z 0-9 . _ - /"
+            if [[ ! "$path" =~ ^[A-Za-z0-9._][A-Za-z0-9._-]*(/[A-Za-z0-9._-]+)*$ ]] || [[ "/$path/" == */../* ]] || [[ "$path/" == .git/* ]]; then
+              echo "::error::Report path '$path' must be relative, outside .git, not start with -, and use only A-Z a-z 0-9 . _ - /"
               exit 1
             fi
             # Extract one named member at a time: the fork chose every other path in the archive.
