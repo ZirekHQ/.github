@@ -86,12 +86,16 @@ jobs:
       - uses: actions/checkout@<commit-sha> # vX.Y.Z
         with:
           ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0  # only when the build derives its version from git tags
           persist-credentials: false
       # Build and test steps that write the coverage reports.
       - uses: ZirekHQ/.github/actions/sonar-fork-reports@<commit-sha> # main
         with:
           reports: coverage.xml
 ```
+
+The default checkout is shallow and has no tags. Set `fetch-depth: 0` when the build fails without a tag, as the
+Gradle `gradle-git-versioning` plugin does.
 
 The scan workflow, `.github/workflows/sonar-fork-scan.yaml`, names the same reports:
 
