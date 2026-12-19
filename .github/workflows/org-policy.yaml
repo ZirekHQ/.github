@@ -72,12 +72,25 @@ jobs:
               "- Each feature has one owning repository; check the [ownership table](https://github.com/ZirekHQ/.github/blob/main/docs/architecture.md#who-owns-what) before adding one.",
           ]
 
+          def markdown_lines(lines):
+              """Yields (line, is_code) for each line outside HTML comment blocks."""
+              fence, comment = "", False
+              for line in lines:
+                  if fence:
+                      closing = re.match(r" {0,3}(`{3,}|~{3,})$", line)
+                      fence = "" if closing and closing[1].startswith(fence) else fence
+                      yield line, True
+                  elif comment or re.match(r" {0,3}<!--", line):
+                      comment = "-->" not in line
+                  else:
+                      opening = re.match(r" {0,3}(`{3,}(?!.*`)|~{3,})", line)
+                      fence = opening[1] if opening else ""
+                      yield line, bool(opening)
+
           def org_sections(lines):
-              sections, level, fenced = [], 0, False
-              for line in map(str.rstrip, lines):
-                  heading = None if fenced else re.match(r"(#{1,6})\s+(.*?)(\s+#+)?$", line)
-                  if line.lstrip().startswith(("```", "~~~")):
-                      fenced = not fenced
+              sections, level = [], 0
+              for line, is_code in markdown_lines(map(str.rstrip, lines)):
+                  heading = None if is_code else re.match(r" {0,3}(#{1,6})\s+(.*?)(\s+#+)?$", line)
                   if heading and heading[2] == "Org rules":
                       sections.append([])
                       level = len(heading[1])

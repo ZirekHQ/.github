@@ -28,7 +28,8 @@ Changes here affect every repository in the organization. Open a pull request; `
 
 Checks the machine-checkable rules in [`docs/decisions/`](docs/decisions/README.md). The `org-rules` job fails unless
 the caller's `AGENTS.md` has exactly one `Org rules` section whose non-blank lines, introduction and `-` list, equal the
-copy in the workflow. Put repository rules under another heading of the same or a higher level.
+copy in the workflow. It ignores HTML comment blocks, and reads no heading inside a code fence. Put repository rules
+under another heading of the same or a higher level.
 The `espeak-data` job fails on eSpeak NG data files (`espeak-ng-data/`, `dictsource/`, `phondata`, `phontab`, `phonindex`, `intonations`, `*_dict`)
 outside the path prefixes listed in `espeak-data-paths`. The `crates` job lists the dependency tree with
 `cargo tree -e normal,build` and the `cargo-tree-args` input (default `--workspace --target all`), then fails on a crate
