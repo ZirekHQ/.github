@@ -97,7 +97,7 @@ Per-repository pull requests fix the stale parts. This table is the 2026-12-19 r
 | dengjen-android | `README.md`, `PRIVACY.md`, `docs/fdroid/` | Current for today's build (C eSpeak NG via `espeak-rs-sys`); changes with dengjen#766 |
 | dengjen-apple | `README.md` | Current: Kurmanji only, no eSpeak data |
 | dengjen-windows | `README.md` | Current; no phonemization |
-| dengjen-tts-go | `README.md` | Stale: old dengjen-tts name, bundles `espeak-ng-data` (dengjen-tts-go#4) |
+| dengjen-tts-go | `README.md`, release tags | `main` is stale and keeps the old dengjen-tts name; release tags are current. Releases bundle `espeak-ng-data` (dengjen-tts-go#4) |
 | voice-models | `tts/README.md`, `tts/kokoro/README.md` | Fixed by ZirekHQ/voice-models#25 |
 | libsonic-rs, dengjen-sonic, espeak-ng-sonic, nvda-addon-testkit | `README`, `AGENTS.md`/`CLAUDE.md` | Current; no phonemization |
 
