@@ -29,6 +29,21 @@ editor, so the metadata and plural forms stay intact. Keep the existing
 `Last-Translator` and `Language-Team` attributions when you add to someone
 else's work — append yourself rather than replacing them.
 
+## Org rules
+
+Some rules hold in every repository, because they keep the speech stack free of eSpeak-derived material and shippable
+in app stores. The short list is in [`AGENTS.md`](AGENTS.md), and the reasons are in the
+[decision records](docs/decisions/README.md). In brief:
+
+- Add nothing derived from eSpeak NG: no code, data files, rules or recorded output. espeak-ng-oxide is the one
+  exception, as a bridge that is being retired.
+- Pronunciation rules and word lists go in [eDeng](https://github.com/ZirekHQ/eDeng), not in dengjen or the apps.
+- Name the source and licence of every language data file you add.
+- Before adding a feature, check which repository owns it in [`docs/architecture.md`](docs/architecture.md).
+
+The pull request template asks you to confirm these. If a rule blocks something you need, open an issue in
+[`ZirekHQ/.github`](https://github.com/ZirekHQ/.github/issues).
+
 ## Pull requests
 
 1. Fork, then branch from the default branch.
