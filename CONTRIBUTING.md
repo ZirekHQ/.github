@@ -35,8 +35,9 @@ Some rules hold in every repository, because they keep the speech stack free of 
 in app stores. The short list is in [`AGENTS.md`](AGENTS.md), and the reasons are in the
 [decision records](docs/decisions/README.md). In brief:
 
-- Add nothing derived from eSpeak NG: no code, data files, rules or recorded output. espeak-ng-oxide is the one
-  exception, as a bridge that is being retired.
+- Add nothing derived from eSpeak NG: no code, data files, rules or recorded output. The exceptions are
+  espeak-ng-oxide, a bridge that is being retired, and the current Kurmanji data in eDeng's `edeng-kmr`, which the
+  clean pack replaces.
 - Pronunciation rules and word lists go in [eDeng](https://github.com/ZirekHQ/eDeng), not in dengjen or the apps.
 - Name the source and licence of every language data file you add.
 - Before adding a feature, check which repository owns it in [`docs/architecture.md`](docs/architecture.md).
