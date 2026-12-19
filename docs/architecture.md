@@ -81,7 +81,7 @@ flowchart LR
 ## Repository docs, reviewed 2026-12-19
 
 The design and architecture docs each repository keeps, and what in them disagrees with the decisions above.
-Per-repository pull requests fix the stale parts. This table is a snapshot of that date plus the follow-up fixes.
+Per-repository pull requests fix the stale parts. This table is the 2026-12-19 review plus the follow-up fixes.
 
 | Repository | Docs | State |
 | --- | --- | --- |

@@ -22,7 +22,8 @@ the maintainer and Renovate have committed to eDeng, so the change can be made n
 - New eDeng crates are MPL-2.0 unless a decision record says otherwise.
 - Crates that ship in an App Store build depend only on permissive or MPL-2.0 crates. Checked by `org-policy.yaml`
   with `permissive-only: true`.
-- eDeng's CLA must name the new licence before outside contributions are merged. CLA version 2.0 does.
+- eDeng's CLA must not tie contributions to the old licence. CLA version 2.0 names no licence: section 2 lets the
+  project change it, and section 5 covers AI disclosure.
 
 ## Open questions
 
