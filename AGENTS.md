@@ -6,8 +6,8 @@ pick one silently.
 
 ## Rules
 
-1. Nothing derived from eSpeak NG outside espeak-ng-oxide and eDeng's `edeng-kmr`: no code, data files, rules or
-   recorded output. Do not read eSpeak source, or espeak-ng-oxide source, for eDeng work. ([0002](docs/decisions/0002-nothing-derived-from-espeak.md))
+1. Nothing derived from eSpeak NG outside espeak-ng-oxide and the current Kurmanji data in eDeng's `edeng-kmr`: no
+   code, data files, rules or recorded output. Do not read eSpeak source, or espeak-ng-oxide source, for eDeng work. ([0002](docs/decisions/0002-nothing-derived-from-espeak.md))
 2. espeak-ng-oxide is a bridge for languages eDeng lacks. Only dengjen's `espeak` feature reaches it, App Store builds
    leave it out, and it retires one language at a time. ([0004](docs/decisions/0004-espeak-ng-oxide-is-a-bridge.md))
 3. Text-to-phoneme rules, lexicons and normalization go in eDeng. dengjen holds no phoneme code and picks a
