@@ -105,7 +105,7 @@ jobs:
             echo "::error::No Cargo.toml at the repository root. Set check-crates: false if the repository has no Rust crates."
             exit 1
           fi
-          read -r -a args <<< "$TREE_ARGS"
+          read -r -d "" -a args <<< "$TREE_ARGS" || true
           cargo tree --locked -e normal,build --prefix none --format '{p}|{l}' "${args[@]}" \
             | sed 's/ (\*)$//; s/ (proc-macro)$//' | sort -u > "$RUNNER_TEMP/tree.txt"
           if [ ! -s "$RUNNER_TEMP/tree.txt" ]; then
