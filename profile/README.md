@@ -31,8 +31,9 @@ The stack underneath the add-on, all continuations of
   splitting text correctly is most of what makes synthesised speech sound
   unhurried.
 - **[dengjen-tts-go](https://github.com/ZirekHQ/dengjen-tts-go)** ([overview](https://zirekhq.github.io/#dengjen-tts-go)) — Go
-  bindings for dengjen (speech synthesis and recognition) with prebuilt native
-  binaries.
+  bindings for dengjen speech synthesis, with prebuilt native binaries. The
+  current Go bindings are in
+  [`dengjen/bindings/go`](https://github.com/ZirekHQ/dengjen/tree/main/bindings/go).
 - **[dengjen-tashkeel](https://github.com/ZirekHQ/dengjen-tashkeel)** ([overview](https://zirekhq.github.io/#dengjen-tashkeel)) — diacritic
   restoration for Arabic. Arabic is normally written without the short vowels a
   synthesiser needs, so they have to be inferred before anything can be spoken.
