@@ -1,8 +1,8 @@
 name: Org policy
 
 # Checks the machine-checkable org rules in docs/decisions: no eSpeak data files or eSpeak crates outside the bridge,
-# only permissive or MPL-2.0 crates in builds that must ship through an app store, and an unchanged copy of the org
-# rules list in the caller's AGENTS.md.
+# only permissive or MPL-2.0 crates in builds that must ship through an app store, and an unchanged copy of the
+# "Org rules" section in the caller's AGENTS.md.
 
 on:
   workflow_call:
@@ -62,6 +62,7 @@ jobs:
           import re, sys
 
           EXPECTED = [
+              "These hold in every ZirekHQ repository. The reasons are in the [decision records](https://github.com/ZirekHQ/.github/blob/main/docs/decisions/README.md); the full list is [`ZirekHQ/.github/AGENTS.md`](https://github.com/ZirekHQ/.github/blob/main/AGENTS.md). If a rule here and a rule above disagree, open an issue in `ZirekHQ/.github` instead of choosing one.",
               "- Nothing derived from eSpeak NG outside espeak-ng-oxide and the current Kurmanji data in eDeng's `edeng-kmr`: no code, data files, rules or recorded output.",
               "- espeak-ng-oxide is a bridge for languages eDeng lacks: only dengjen's `espeak` feature reaches it, App Store builds leave it out, and it retires one language at a time.",
               "- Text-to-phoneme rules, lexicons and normalization belong in eDeng. dengjen picks a language's phonemizer only in `dengjen-phonemizer`.",
@@ -71,30 +72,33 @@ jobs:
               "- Each feature has one owning repository; check the [ownership table](https://github.com/ZirekHQ/.github/blob/main/docs/architecture.md#who-owns-what) before adding one.",
           ]
 
-          def rules_block(lines):
-              block = None
+          def org_sections(lines):
+              sections, level, fenced = [], 0, False
               for line in map(str.rstrip, lines):
-                  if re.fullmatch(r"#+ Org rules", line):
-                      block = []
-                  elif block is None:
-                      continue
-                  elif line.startswith("#"):
-                      break
-                  elif line and (block or line.startswith("- ")):
-                      block.append(line)
-              return block
+                  heading = None if fenced else re.match(r"(#{1,6})\s+(.*?)(\s+#+)?$", line)
+                  if line.lstrip().startswith(("```", "~~~")):
+                      fenced = not fenced
+                  if heading and heading[2] == "Org rules":
+                      sections.append([])
+                      level = len(heading[1])
+                  elif heading and len(heading[1]) <= level:
+                      level = 0
+                  elif level and line:
+                      sections[-1].append(line)
+              return sections
 
           def fail(message):
               print(f"::error file=AGENTS.md::{message} (ZirekHQ/.github .github/workflows/org-policy.yaml holds the text)")
 
           try:
-              with open("AGENTS.md", encoding="utf-8") as agents:
-                  found = rules_block(agents.read().splitlines())
+              with open("AGENTS.md", encoding="utf-8-sig") as agents:
+                  sections = org_sections(agents.read().splitlines())
           except FileNotFoundError:
-              found = None
-          if found is None:
-              fail("AGENTS.md has no 'Org rules' section")
+              sections = []
+          if len(sections) != 1:
+              fail(f"AGENTS.md needs exactly one 'Org rules' section, found {len(sections)}")
               sys.exit(1)
+          found = sections[0]
           if found != EXPECTED:
               for line in EXPECTED:
                   if line not in found:

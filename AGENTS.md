@@ -21,8 +21,9 @@ pick one silently.
    before adding one. ([0008](docs/decisions/0008-one-owner-per-feature.md))
 
 Changing a rule means a new decision record in [`docs/decisions/`](docs/decisions/README.md), an update to
-`docs/architecture.md`, and the same change to this list, in one pull request. Each repository's short list must match
-the copy in [`org-policy.yaml`](.github/workflows/org-policy.yaml), which fails on any difference.
+`docs/architecture.md`, the same change to this list, and to `EXPECTED` in
+[`org-policy.yaml`](.github/workflows/org-policy.yaml), in one pull request. A repository that calls the workflow updates
+its `Org rules` section when it bumps the pinned SHA, or its `org-rules` job fails.
 
 ## This repository
 
