@@ -2,7 +2,8 @@
 
 How the ZirekHQ repositories fit together after the eSpeak-free plan of December 2026, and which repository owns
 each feature. The reasons are in the [decision records](decisions/README.md). The short rules list for people and
-AI tools is in [`AGENTS.md`](../AGENTS.md).
+AI tools is in [`AGENTS.md`](../AGENTS.md). A change that moves a feature, adds a component or adds a dependency
+between components updates this page and the repository's own architecture page in the same change.
 
 ## Text to speech, end to end
 
@@ -29,6 +30,7 @@ flowchart LR
 - Text reaches phonemes only through `dengjen-phonemizer` ([0005](decisions/0005-dengjen-holds-no-phoneme-code.md)).
 - The dotted line is the bridge. It exists only in builds with dengjen's `espeak` feature, never in App Store builds,
   and loses one language at a time ([0004](decisions/0004-espeak-ng-oxide-is-a-bridge.md)).
+  The diagram shows the target: dengjen still uses the C eSpeak NG library until dengjen#766.
 - A language moves to eDeng together with voices trained on eDeng's sound set
   ([0007](decisions/0007-new-sound-sets-need-new-voices.md)).
 
@@ -55,7 +57,7 @@ flowchart LR
 
 | Repository | Licence | Note |
 | --- | --- | --- |
-| eDeng | GPL-3.0-or-later, moving to MPL-2.0 | eDeng PR #146. `edeng-kmr` stays GPL-3.0-or-later until eDeng#78 ([0003](decisions/0003-edeng-licence-mpl-2.0.md)) |
+| eDeng | MPL-2.0 | `edeng-kmr` stays GPL-3.0-or-later until eDeng#78 ([0003](decisions/0003-edeng-licence-mpl-2.0.md)) |
 | dengjen | GPL-3.0-or-later | CLA allows relicensing. App Store route open: .github#15, #28, #44 |
 | espeak-ng-oxide | GPL-3.0-or-later | A port of eSpeak NG, so GPL for good |
 | dengjen-tashkeel | MIT or Apache-2.0 | Model training-data licence open: dengjen-tashkeel#309 |
@@ -79,24 +81,24 @@ flowchart LR
 ## Repository docs, reviewed 2026-12-19
 
 The design and architecture docs each repository keeps, and what in them disagrees with the decisions above.
-Per-repository pull requests fix the stale parts.
+Per-repository pull requests fix the stale parts. This table is a snapshot of that date plus the follow-up fixes.
 
 | Repository | Docs | State |
 | --- | --- | --- |
-| .github | `profile/README.md`, `CONTRIBUTING.md` | Profile said Kurmanji phoneme support goes upstream to espeak-ng and did not mention eDeng or espeak-ng-oxide. Fixed with this page. It still lists dengjen-piper-rs, which this review could not open |
-| ZirekHQ.github.io | `docs/.../architecture.adoc`, `index.adoc`, `get-involved.adoc` | Stale: no eDeng, espeak-ng-oxide or dengjen-phonemizer; lists dengjen-piper-rs; says Kurmanji goes upstream to espeak-ng |
-| dengjen | `docs/.../architecture.adoc`, `AGENTS.md` | Phonemization section is current (PR #764). Calls the project dengjen-tts and cites dengjen-piper-rs. The Apple XCFramework builds with `espeak` by default, iOS slices included; an App Store build needs `--features coreml,voices`. That build links `edeng-kmr` statically, while eDeng's design note plans a downloaded GPL-only pack |
-| eDeng | `docs/design.md`, `docs/.../architecture.adoc`, `AGENTS.md` | Design note on `main` still says GPL with a section 7 permission; PR #146 updates it. `edeng-kmr` `[[data]]` says "written for eDeng" for data written from eSpeak-port output (see [0006](decisions/0006-kurmanji-clean-room.md)) |
+| .github | `profile/README.md`, `CONTRIBUTING.md` | Profile said Kurmanji phoneme support goes upstream to espeak-ng and did not mention eDeng or espeak-ng-oxide. Fixed with this page |
+| ZirekHQ.github.io | `docs/.../architecture.adoc`, `index.adoc`, `get-involved.adoc` | Current |
+| dengjen | `docs/.../architecture.adoc`, `AGENTS.md` | Current. The Apple XCFramework builds with `espeak` by default, iOS slices included; an App Store build needs `--features coreml,voices`. That build links `edeng-kmr` statically, while eDeng's design note plans a downloaded GPL-only pack |
+| eDeng | `docs/design.md`, `docs/.../architecture.adoc`, `AGENTS.md` | Current on the licence. `edeng-kmr` `[[data]]` says "written for eDeng" for data written from eSpeak-port output (see [0006](decisions/0006-kurmanji-clean-room.md)) |
 | espeak-ng-oxide | `README.md`, `AGENTS.md` (code not read) | Describes a full eSpeak port; does not say it is a bridge that retires per language |
 | dengjen-nvda | `docs/.../architecture.adoc`, `speech-engine-process.adoc` | Architecture current. Process page describes NVDA's bundled eSpeak data, which changes with dengjen#766 |
-| dengjen-tashkeel | `docs/.../architecture.adoc` | Names dengjen-tts and dengjen-piper-rs as consumers |
+| dengjen-tashkeel | `docs/.../architecture.adoc` | Current |
 | dengjen-werger | `ARCHITECTURE.adoc`, design spec | Current; no phonemization |
 | dengjen-android | `README.md`, `PRIVACY.md`, `docs/fdroid/` | Current for today's build (C eSpeak NG via `espeak-rs-sys`); changes with dengjen#766 |
 | dengjen-apple | `README.md` | Current: Kurmanji only, no eSpeak data |
 | dengjen-windows | `README.md` | Current; no phonemization |
 | dengjen-tts-go | `README.md` | Stale: old dengjen-tts name, bundles `espeak-ng-data` (dengjen-tts-go#4) |
-| voice-models | `tts/README.md`, `tts/kokoro/README.md` | Recommends espeak-ng's `ku` voice as G2P; should point to eDeng |
+| voice-models | `tts/README.md`, `tts/kokoro/README.md` | Current |
 | libsonic-rs, dengjen-sonic, espeak-ng-sonic, nvda-addon-testkit | `README`, `AGENTS.md`/`CLAUDE.md` | Current; no phonemization |
 
-Not reviewed: dengjen-piper-rs is not reachable from this review, and espeak-ng-oxide's source was not read on
+Not reviewed: dengjen-piper-rs, which is archived, and espeak-ng-oxide's source, which was not read on
 purpose ([0002](decisions/0002-nothing-derived-from-espeak.md)).

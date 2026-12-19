@@ -8,7 +8,7 @@ A repository's own design choices stay in that repository, for example in eDeng'
 | --- | --- | --- |
 | [0001](0001-record-org-decisions-here.md) | Record org-wide decisions here | Accepted |
 | [0002](0002-nothing-derived-from-espeak.md) | Nothing derived from eSpeak outside the bridge | Accepted |
-| [0003](0003-edeng-licence-mpl-2.0.md) | eDeng is MPL-2.0 | Accepted, in progress |
+| [0003](0003-edeng-licence-mpl-2.0.md) | eDeng is MPL-2.0 | Accepted |
 | [0004](0004-espeak-ng-oxide-is-a-bridge.md) | espeak-ng-oxide is a bridge, retired per language | Accepted |
 | [0005](0005-dengjen-holds-no-phoneme-code.md) | dengjen holds no phoneme code | Accepted, in progress |
 | [0006](0006-kurmanji-clean-room.md) | Kurmanji is rebuilt clean-room | Accepted, in progress |
