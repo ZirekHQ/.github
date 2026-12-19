@@ -45,8 +45,9 @@ The stack underneath the add-on, all continuations of
   speech engines (Rust). Language rules live in data files whose examples run as
   tests. Kurmanji is the flagship language; English is the second.
 - **[espeak-ng-oxide](https://github.com/ZirekHQ/espeak-ng-oxide)** — a Rust port
-  of eSpeak NG. dengjen uses it for languages eDeng does not cover yet, and drops
-  it one language at a time as eDeng packs and new voices arrive.
+  of eSpeak NG. It is set to replace the C eSpeak NG library in dengjen for
+  languages eDeng does not cover yet, then retire one language at a time as
+  eDeng packs and new voices arrive.
 
 How the pieces fit, and the rules every repository follows:
 [architecture](https://github.com/ZirekHQ/.github/blob/main/docs/architecture.md).
