@@ -26,7 +26,8 @@ Changes here affect every repository in the organization. Open a pull request; `
 
 ### `org-policy.yaml`
 
-Checks the machine-checkable rules in [`docs/decisions/`](docs/decisions/README.md). The `espeak-data` job fails on
+Checks the machine-checkable rules in [`docs/decisions/`](docs/decisions/README.md). The `org-rules` job fails when
+the list under the `Org rules` heading in the caller's `AGENTS.md` differs from the copy in the workflow. The `espeak-data` job fails on
 eSpeak NG data files (`espeak-ng-data/`, `dictsource/`, `phondata`, `phontab`, `phonindex`, `intonations`, `*_dict`)
 outside the path prefixes listed in `espeak-data-paths`. The `crates` job lists the dependency tree with
 `cargo tree -e normal,build` and the `cargo-tree-args` input (default `--workspace --target all`), then fails on a crate
