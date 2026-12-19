@@ -1,6 +1,6 @@
 # 0003. eDeng is MPL-2.0
 
-- Status: Accepted, in progress (eDeng PR #146)
+- Status: Accepted (eDeng PR #146 merged)
 - Date: 2026-12-19
 - Applies to: eDeng, and repositories that ship eDeng
 
@@ -22,10 +22,10 @@ the maintainer and Renovate have committed to eDeng, so the change can be made n
 - New eDeng crates are MPL-2.0 unless a decision record says otherwise.
 - Crates that ship in an App Store build depend only on permissive or MPL-2.0 crates. Checked by `org-policy.yaml`
   with `permissive-only: true`.
-- eDeng's CLA must name the new licence before outside contributions are merged (CLA.md still says GPL).
+- eDeng's CLA must not tie contributions to the old licence. CLA version 2.0 names no licence: section 2 lets the
+  project change it, and section 5 covers AI disclosure.
 
 ## Open questions
 
-- Wording of the new CLA version, and whether it needs an AI-disclosure line (.github#47).
 - dengjen itself is GPL-3.0-or-later. Whether its App Store build is relicensed or gets a permission is still open
   (.github#15, .github#28, .github#44).
