@@ -1,0 +1,192 @@
+name: Org policy
+
+# Checks the machine-checkable org rules in docs/decisions: no eSpeak data files or eSpeak crates outside the bridge,
+# and only permissive or MPL-2.0 crates in builds that must ship through an app store.
+
+on:
+  workflow_call:
+    inputs:
+      espeak-data-paths:
+        description: >-
+          Newline-separated path prefixes where eSpeak NG data files may stay for now, for example a bundle that an
+          open issue removes. Empty means none.
+        type: string
+        default: ''
+      espeak-crates-allowed:
+        description: >-
+          Allow crates whose name contains "espeak" in the checked dependency tree. Only espeak-ng-oxide itself
+          sets this.
+        type: boolean
+        default: false
+      permissive-only:
+        description: >-
+          Fail on any crate in the checked tree whose licence has no permissive or MPL-2.0 option. Set it for
+          crates that ship in App Store builds.
+        type: boolean
+        default: false
+      cargo-tree-args:
+        description: >-
+          Arguments that select the dependency tree to check, as for cargo tree. Name the shipped packages and
+          features, for example "-p dengjen-capi --no-default-features --features piper,kurmanji --target all".
+        type: string
+        default: '--workspace --target all'
+      extra-licences:
+        description: Space-separated SPDX identifiers to accept in addition to the permissive list.
+        type: string
+        default: ''
+
+permissions: {}
+
+jobs:
+  espeak-data:
+    name: No eSpeak data files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Look for eSpeak NG data files
+        env:
+          ALLOWED: ${{ inputs.espeak-data-paths }}
+        run: |
+          python3 -I - <<'PY'
+          import os, re, subprocess, sys
+
+          allowed = [p.strip().strip("/") for p in os.environ["ALLOWED"].splitlines() if p.strip()]
+          names = {"phondata", "phonindex", "phontab", "intonations"}
+          dirs = {"espeak-ng-data", "dictsource"}
+          dict_file = re.compile(r"^[a-z]{2,3}(-[a-z0-9]+)*_dict$")
+
+          files = subprocess.run(["git", "ls-files", "-z"], check=True, capture_output=True).stdout
+          found = []
+          for path in filter(None, files.decode("utf-8", "replace").split("\0")):
+              parts = path.split("/")
+              if not (dirs & set(parts[:-1]) or parts[-1] in names or dict_file.match(parts[-1])):
+                  continue
+              if any(path == p or path.startswith(p + "/") for p in allowed):
+                  continue
+              found.append(path)
+
+          for path in found[:50]:
+              print(f"::error file={path}::eSpeak NG data file outside the bridge (ZirekHQ/.github docs/decisions/0002)")
+          if found:
+              print(f"{len(found)} eSpeak NG data file(s) found. Remove them, or list a path in espeak-data-paths with the issue that removes it.")
+              sys.exit(1)
+          print("No eSpeak NG data files.")
+          PY
+
+  crates:
+    name: Crate rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: List the dependency tree
+        id: tree
+        env:
+          TREE_ARGS: ${{ inputs.cargo-tree-args }}
+        run: |
+          if [ ! -f Cargo.toml ]; then
+            echo "::notice::No Cargo.toml, skipping the crate rules"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          read -r -a args <<< "$TREE_ARGS"
+          cargo tree --locked -e normal,build --prefix none --format '{p}|{l}' "${args[@]}" \
+            | sed 's/ (\*)$//; s/ (proc-macro)$//' | sort -u > "$RUNNER_TEMP/tree.txt"
+          if [ ! -s "$RUNNER_TEMP/tree.txt" ]; then
+            echo "::error::cargo tree printed no packages"
+            exit 1
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+          echo "$(wc -l < "$RUNNER_TEMP/tree.txt") packages in the checked tree"
+      - name: Check crate names and licences
+        if: steps.tree.outputs.skip == 'false'
+        env:
+          ESPEAK_ALLOWED: ${{ inputs.espeak-crates-allowed }}
+          PERMISSIVE_ONLY: ${{ inputs.permissive-only }}
+          EXTRA_LICENCES: ${{ inputs.extra-licences }}
+        run: |
+          python3 -I - "$RUNNER_TEMP/tree.txt" <<'PY'
+          import os, re, sys
+
+          PERMISSIVE = {
+              "0BSD", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "BSL-1.0", "CC0-1.0", "CDLA-Permissive-2.0",
+              "ISC", "MIT", "MIT-0", "MPL-2.0", "NCSA", "Unicode-3.0", "Unicode-DFS-2016", "Unlicense", "Zlib",
+              "bzip2-1.0.6",
+          } | set(os.environ["EXTRA_LICENCES"].split())
+
+          def tokens(expr):
+              return re.findall(r"\(|\)|[^\s()]+", expr.replace("/", " OR "))
+
+          def accepted(expr):
+              toks = tokens(expr)
+              pos = 0
+
+              def atom():
+                  nonlocal pos
+                  if pos >= len(toks):
+                      raise ValueError("unexpected end")
+                  tok = toks[pos]
+                  pos += 1
+                  if tok == "(":
+                      value = any_of()
+                      if pos >= len(toks) or toks[pos] != ")":
+                          raise ValueError("missing )")
+                      pos += 1
+                      return value
+                  value = tok.removesuffix("+") in PERMISSIVE
+                  if pos < len(toks) and toks[pos] == "WITH":
+                      pos += 2
+                  return value
+
+              def all_of():
+                  nonlocal pos
+                  value = atom()
+                  while pos < len(toks) and toks[pos] == "AND":
+                      pos += 1
+                      value = atom() and value
+                  return value
+
+              def any_of():
+                  nonlocal pos
+                  value = all_of()
+                  while pos < len(toks) and toks[pos] == "OR":
+                      pos += 1
+                      value = all_of() or value
+                  return value
+
+              value = any_of()
+              if pos != len(toks):
+                  raise ValueError(f"unexpected {toks[pos]!r}")
+              return value
+
+          errors = []
+          with open(sys.argv[1], encoding="utf-8") as tree:
+              for line in filter(None, map(str.strip, tree)):
+                  package, _, licence = line.partition("|")
+                  name = package.split()[0]
+                  if os.environ["ESPEAK_ALLOWED"] != "true" and "espeak" in name.lower():
+                      errors.append(f"{package}: eSpeak crate outside the bridge (docs/decisions/0002, 0004)")
+                  if os.environ["PERMISSIVE_ONLY"] == "true":
+                      try:
+                          ok = bool(licence) and accepted(licence)
+                      except ValueError as error:
+                          ok = False
+                          licence = f"{licence} ({error})"
+                      if not ok:
+                          errors.append(f"{package}: licence {licence or 'not declared'} has no permissive or MPL-2.0 option (docs/decisions/0003)")
+
+          for error in errors:
+              print(f"::error::{error}")
+          if errors:
+              sys.exit(1)
+          print("Crate rules pass.")
+          PY

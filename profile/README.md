@@ -41,9 +41,15 @@ The stack underneath the add-on, all continuations of
   recipes, the recording script and benchmarks for the Kurmanji voices dengjen
   speaks with. Weights are published on Hugging Face.
 
-Kurmanji phoneme support is contributed upstream to
-[espeak-ng](https://github.com/espeak-ng/espeak-ng) rather than kept here, so it
-reaches every project that uses it.
+- **[eDeng](https://github.com/ZirekHQ/eDeng)** — turns text into phonemes for
+  speech engines (Rust). Language rules live in data files whose examples run as
+  tests. Kurmanji is the flagship language; English is the second.
+- **[espeak-ng-oxide](https://github.com/ZirekHQ/espeak-ng-oxide)** — a Rust port
+  of eSpeak NG. dengjen uses it for languages eDeng does not cover yet, and drops
+  it one language at a time as eDeng packs and new voices arrive.
+
+How the pieces fit, and the rules every repository follows:
+[architecture](https://github.com/ZirekHQ/.github/blob/main/docs/architecture.md).
 
 ### Translation
 

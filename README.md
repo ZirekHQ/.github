@@ -15,11 +15,47 @@ to every repository that does not define its own. `profile/README.md` renders on
 | [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md) | Default pull request template |
 | [`.github/FUNDING.yml`](.github/FUNDING.yml) | Sponsor button |
 | [`avatars/`](avatars) | Logos, avatars and social-preview images |
+| [`AGENTS.md`](AGENTS.md) | Org rules for people and AI tools; every repository's `AGENTS.md` and `CONTRIBUTING.md` repeats them |
+| [`docs/architecture.md`](docs/architecture.md) | How the repositories fit together, who owns each feature, licences, and the state of each repository's docs |
+| [`docs/decisions/`](docs/decisions/README.md) | Org-wide decision records |
 
 Changes here affect every repository in the organization. Open a pull request; `CODEOWNERS` requests review from
 `@ZirekHQ/maintainers`.
 
 ## Reusable workflows
+
+### `org-policy.yaml`
+
+Checks the machine-checkable rules in [`docs/decisions/`](docs/decisions/README.md). The `espeak-data` job fails on
+eSpeak NG data files (`espeak-ng-data/`, `dictsource/`, `phondata`, `phontab`, `phonindex`, `intonations`, `*_dict`)
+outside the path prefixes listed in `espeak-data-paths`. The `crates` job lists the dependency tree with
+`cargo tree -e normal,build` and the `cargo-tree-args` input (default `--workspace --target all`), then fails on a crate
+whose name contains `espeak` unless `espeak-crates-allowed` is true. With `permissive-only: true` it also fails on a
+crate whose licence has no permissive or MPL-2.0 option; `extra-licences` adds SPDX identifiers to that list. A
+repository without a root `Cargo.toml` skips the `crates` job's checks.
+
+```yaml
+name: Org policy
+
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+
+permissions: {}
+
+jobs:
+  org-policy:
+    permissions:
+      contents: read
+    uses: ZirekHQ/.github/.github/workflows/org-policy.yaml@<commit-sha> # main
+    with:
+      # Name what ships in the App Store build, and nothing else.
+      cargo-tree-args: --workspace --exclude edeng-kmr --exclude xtask --target all
+      permissive-only: true
+```
+
+A repository with more than one build to check calls the workflow once per build, as separate jobs.
 
 ### `announce-release.yaml`
 
