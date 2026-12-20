@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prints the next X.Y.Z version from the Conventional Commit subjects since the latest vX.Y.Z tag.
 # Exit 1: nothing release-worthy since that tag. Exit 2: the highest vX.Y.Z tag is not in HEAD's
-# history. With no vX.Y.Z tag yet, prints 1.0.0.
+# history, or the path comparison with it fails. With no vX.Y.Z tag yet, prints 1.0.0.
 # feat -> minor, `!` or a BREAKING CHANGE footer -> major, any other type that is not docs/chore/
 # style/refactor/test/ci/build/perf, or an unprefixed subject -> patch.
 # When no subject or footer asks for a bump, a change since that tag under actions/ or
@@ -59,8 +59,17 @@ if echo "$bodies" | grep -qE '^BREAKING[ -]CHANGE:'; then
   bump="major"
 fi
 
-if [ -z "$bump" ] && ! git diff --quiet "$last_tag" HEAD -- .github/workflows actions ':!.github/workflows/release.yaml' ':!.github/workflows/test-scripts.yaml'; then
-  bump="patch"
+if [ -z "$bump" ]; then
+  # `git diff --quiet` exits 1 for a difference and higher when it cannot compare.
+  compared=0
+  git diff --quiet "$last_tag" HEAD -- .github/workflows actions \
+    ':!.github/workflows/release.yaml' ':!.github/workflows/test-scripts.yaml' || compared=$?
+  if [ "$compared" -eq 1 ]; then
+    bump="patch"
+  elif [ "$compared" -ne 0 ]; then
+    echo "::error::could not compare ${last_tag} with HEAD (git diff exit ${compared})" >&2
+    exit 2
+  fi
 fi
 
 if [ -z "$bump" ]; then

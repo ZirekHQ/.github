@@ -39,4 +39,23 @@ check feat-shared-workflow 1.3.0 'feat: add input' .github/workflows/org-policy.
 check breaking-shared-workflow 2.0.0 'ci!: drop input' .github/workflows/org-policy.yaml
 check fix 1.2.4 'fix: typo' README.md
 
+# A comparison that cannot run must not cut a release. The `docs:` subject sets no bump, so the
+# script reaches the comparison, and the missing tree object makes it fail.
+broken="$tmp/broken-comparison"
+git init -q "$broken"
+mkdir "$broken/actions"
+echo old >"$broken/actions/action.yaml"
+git -C "$broken" add -A
+git -C "$broken" commit -q -m 'feat: initial'
+git -C "$broken" tag v1.2.3
+echo new >"$broken/actions/action.yaml"
+git -C "$broken" commit -q -am 'docs: reword'
+tree="$(git -C "$broken" rev-parse v1.2.3:actions)"
+rm -f "$broken/.git/objects/${tree:0:2}/${tree:2}"
+actual="$(cd "$broken" && bash "$script" 2>/dev/null)" || actual="exit $?"
+if [ "$actual" != 'exit 2' ]; then
+  echo "FAIL broken-comparison: expected 'exit 2', got '$actual'"
+  failed=1
+fi
+
 exit "$failed"
