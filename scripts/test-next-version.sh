@@ -34,6 +34,7 @@ check ci-elsewhere 'exit 1' 'ci: tune' scripts/other.sh
 check ci-shared-workflow 1.2.4 'ci: bump action' .github/workflows/org-policy.yaml
 check ci-shared-action 1.2.4 'ci: bump action' actions/sonar-fork-reports/action.yaml
 check ci-release-workflow 'exit 1' 'ci: tune release' .github/workflows/release.yaml
+check ci-test-workflow 'exit 1' 'ci: tune tests' .github/workflows/test-scripts.yaml
 check feat-shared-workflow 1.3.0 'feat: add input' .github/workflows/org-policy.yaml
 check breaking-shared-workflow 2.0.0 'ci!: drop input' .github/workflows/org-policy.yaml
 check fix 1.2.4 'fix: typo' README.md

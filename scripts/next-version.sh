@@ -4,7 +4,8 @@
 # history. With no vX.Y.Z tag yet, prints 1.0.0.
 # feat -> minor, `!` or a BREAKING CHANGE footer -> major, any other type that is not docs/chore/
 # style/refactor/test/ci/build/perf, or an unprefixed subject -> patch.
-# A change under .github/workflows (except release.yaml) or actions/ is at least a patch.
+# When no subject or footer asks for a bump, a change since that tag under actions/ or
+# .github/workflows is a patch, whatever its type. release.yaml and test-scripts.yaml do not count.
 set -euo pipefail
 
 semver_tags() {
@@ -58,7 +59,7 @@ if echo "$bodies" | grep -qE '^BREAKING[ -]CHANGE:'; then
   bump="major"
 fi
 
-if [ -z "$bump" ] && ! git diff --quiet "$last_tag" HEAD -- .github/workflows actions ':!.github/workflows/release.yaml'; then
+if [ -z "$bump" ] && ! git diff --quiet "$last_tag" HEAD -- .github/workflows actions ':!.github/workflows/release.yaml' ':!.github/workflows/test-scripts.yaml'; then
   bump="patch"
 fi
 
