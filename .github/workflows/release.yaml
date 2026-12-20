@@ -1,6 +1,6 @@
 name: Release
 
-# Every merge to main that carries a release-worthy Conventional Commit (see
+# Every merge to main that carries a release-worthy change (see
 # scripts/next-version.sh) is tagged vX.Y.Z and published as a GitHub release. Callers pin
 # `ZirekHQ/.github/...@<sha> # vX.Y.Z` to these tags, so a docs-only merge never moves them.
 on:
