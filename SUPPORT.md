@@ -17,6 +17,8 @@ mailing list. Pick the category that fits:
   should sound.
 - **Translation:** questions about translating the NVDA add-on or the apps.
 - **Voices:** the voices, recording your own voice, and voice quality.
+- **Language volunteers:** sign up to write down how the words of your language are said. Read
+  [Help with your language](https://github.com/ZirekHQ/eDeng/blob/main/docs/modules/ROOT/pages/volunteer.adoc) first.
 - **Ideas:** suggestions that aren't ready to be an issue yet.
 
 You can write in Kurmanji or English.
