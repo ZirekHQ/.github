@@ -42,7 +42,7 @@ flowchart LR
 | Text to phonemes: normalization, lexicons, stress, homographs | eDeng | dengjen Hebrew, Chinese, Japanese phonemizers (eDeng#88, #89) |
 | Choosing a language's phonemizer | dengjen (`dengjen-phonemizer`) | Per-voice choice still to do (dengjen#772) |
 | Languages eDeng does not have yet | espeak-ng-oxide (bridge) | C eSpeak NG in dengjen (dengjen#766), then oxide itself (dengjen#767) |
-| Arabic diacritization | dengjen-tashkeel, until eDeng's Arabic pack decides (eDeng#87) | |
+| Arabic diacritization | dengjen-tashkeel. eDeng's Arabic pack, `edeng-arb` (eDeng#87), reads only text with all its vowel marks | dengjen-tashkeel, once eDeng's planned vowel-mark model ships (eDeng#11) |
 | Neural inference, audio, frontends, recognition | dengjen | |
 | Speed and pitch (Sonic) | libsonic-rs | espeak-ng-sonic, once upstreamed (.github#48). dengjen-sonic stays as the C reference for libsonic-rs's goldens |
 | Go bindings | dengjen (`bindings/go`) | dengjen-tts-go: regenerate per release or archive (dengjen-tts-go#4) |
