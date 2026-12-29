@@ -12,9 +12,11 @@ def release(tag, draft=False, prerelease=False, at="2026-01-01T00:00:00Z"):
     return {"tag_name": tag, "draft": draft, "prerelease": prerelease, "published_at": at}
 
 
-def pull(sha, *closes):
+def pull(sha, *closes, number=0, total=None):
     refs = [{"number": n, "repository": {"nameWithOwner": "o/r"}} for n in closes]
-    return {"mergeCommit": {"oid": sha}, "closingIssuesReferences": {"nodes": refs}}
+    count = len(refs) if total is None else total
+    return {"number": number, "mergeCommit": {"oid": sha},
+            "closingIssuesReferences": {"totalCount": count, "nodes": refs}}
 
 
 def issue(number, closed_at, reason="COMPLETED", merged=()):
@@ -55,6 +57,10 @@ class Contents(unittest.TestCase):
         merged["closingIssuesReferences"]["nodes"].append(other)
         self.assertEqual({1}, script.linked_numbers([merged], "o/r"))
 
+    def test_pull_that_closes_more_issues_than_were_read_is_named(self):
+        pulls = [pull("a", 1, number=5), pull("b", 2, number=6, total=51)]
+        self.assertEqual([6], script.cut_off(pulls))
+
     def test_linked_issue_counts_even_when_closed_again_later(self):
         self.assertEqual([1], numbers([issue(1, "2026-05", merged=[True])], linked=[1]))
 
@@ -80,6 +86,13 @@ class ClosingWindow(unittest.TestCase):
         windows = {r.version: script.closing_window(found, r) for r in found}
         expected = {"5.1.0": ("", "2026-02"), "5.1.1": ("2026-03", "2026-04"), "5.2.0": ("2026-02", "2026-03")}
         self.assertEqual(expected, windows)
+
+    def test_releases_with_one_publish_time_do_not_share_a_window(self):
+        raw = [release("v1.0.0", at="2026-02"), release("v1.1.0", at="2026-03"), release("v2.0.0", at="2026-03")]
+        found = script.main_releases(raw, script.MAIN_TAG)
+        windows = {r.version: script.closing_window(found, r) for r in found}
+        self.assertEqual(("2026-02", "2026-03"), windows["1.1.0"])
+        self.assertEqual(("2026-03", "2026-03"), windows["2.0.0"])
 
 
 class Labels(unittest.TestCase):
@@ -114,6 +127,11 @@ class CommitsBetween(unittest.TestCase):
             self.assertEqual(({"c", "d"}, 2), script.commits_between("o/r", previous, "v1.1.0"))
         pages.assert_called_once_with("repos/o/r/compare/v1.0.0...v1.1.0?per_page=100")
 
+    def test_tag_characters_that_would_cut_the_url_are_encoded(self):
+        with mock.patch.object(script, "pages", return_value=[[]]) as pages:
+            script.commits_between("o/r", None, "pkg#v1.0.0")
+        pages.assert_called_once_with("repos/o/r/commits?sha=pkg%23v1.0.0&per_page=100")
+
 
 class Writes(unittest.TestCase):
     def setUp(self):
@@ -143,6 +161,15 @@ class Writes(unittest.TestCase):
             self.run_.archive(self.item)
         archived = [call.kwargs["item"] for call in graphql.call_args_list if "item" in call.kwargs]
         self.assertEqual(["mine"], archived)
+
+    def test_dry_run_looks_up_the_roadmap_item_and_archives_nothing(self):
+        self.run_.options.dry_run = True
+        found = {"node": {"projectItems": {"nodes": [{"id": "mine", "project": {"id": script.PROJECT_ID}}]}}}
+        with mock.patch.object(script, "graphql", return_value=found) as graphql, \
+                mock.patch("builtins.print") as printed:
+            self.run_.archive(self.item)
+        graphql.assert_called_once()
+        printed.assert_called_once_with("  would archive pr #7")
 
     def test_failed_archive_names_the_item(self):
         with mock.patch.object(script, "graphql", side_effect=script.GhError("boom")):

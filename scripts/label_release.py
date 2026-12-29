@@ -11,6 +11,7 @@ import re
 import subprocess
 import sys
 import time
+import urllib.parse
 from dataclasses import dataclass
 
 COLOUR = "ededed"
@@ -26,7 +27,7 @@ query($owner: String!, $name: String!, $endCursor: String) {
     pullRequests(states: MERGED, first: 50, after: $endCursor) {
       nodes {
         id number mergedAt mergeCommit { oid } labels(first: 100) { nodes { name } }
-        closingIssuesReferences(first: 50) { nodes { number repository { nameWithOwner } } }
+        closingIssuesReferences(first: 50) { totalCount nodes { number repository { nameWithOwner } } }
       }
       pageInfo { hasNextPage endCursor }
     }
@@ -110,6 +111,12 @@ def linked_numbers(pulls, repo):
     }
 
 
+def cut_off(pulls):
+    """Return the numbers of the pull requests that close more issues than the query read."""
+    refs = "closingIssuesReferences"
+    return [pull["number"] for pull in pulls if pull[refs]["totalCount"] > len(pull[refs]["nodes"])]
+
+
 def unlinked_in_window(issue, after, until):
     merged = any(pull["merged"] for pull in issue["closedByPullRequestsReferences"]["nodes"])
     return not merged and after < issue["closedAt"] <= until
@@ -126,8 +133,12 @@ def released_issues(issues, linked, after, until):
 
 
 def closing_window(releases, release):
-    """Return the publish times that bound the release: the latest earlier publish, or "", and its own."""
-    earlier = [other.published_at for other in releases if other.published_at < release.published_at]
+    """Return the publish times that bound the release: the latest earlier publish, or "", and its own.
+
+    Of two releases with one publish time, the lower version counts as the earlier one.
+    """
+    moment = (release.published_at, release.key)
+    earlier = [other.published_at for other in releases if (other.published_at, other.key) < moment]
     return max(earlier, default=""), release.published_at
 
 
@@ -172,10 +183,11 @@ def connection(query, repo, field):
 
 def commits_between(repo, previous, tag):
     """Return the commit ids in the release, and how many commits of the previous tag it lacks."""
+    head = urllib.parse.quote(tag)
     if previous is None:
-        history = pages(f"repos/{repo}/commits?sha={tag}&per_page=100")
+        history = pages(f"repos/{repo}/commits?sha={head}&per_page=100")
         return {commit["sha"] for page in history for commit in page}, 0
-    compared = pages(f"repos/{repo}/compare/{previous.tag}...{tag}?per_page=100")
+    compared = pages(f"repos/{repo}/compare/{urllib.parse.quote(previous.tag)}...{head}?per_page=100")
     shas = {commit["sha"] for page in compared for commit in page["commits"]}
     return shas, compared[0]["behind_by"]
 
@@ -236,8 +248,14 @@ class Run:
         commits, behind = commits_between(self.repo, previous, release.tag)
         window = closing_window(self.releases, release)
         items = contents(self.repo, self.pulls, self.issues, commits, window)
+        self.report_cut_off(release, commits)
         self.describe(release, previous, behind, items)
         return items
+
+    def report_cut_off(self, release, commits):
+        for number in cut_off(released_pulls(self.pulls, commits)):
+            self.failures.append(
+                f"issues missed: {self.repo}#{number} ({release.tag}) closes more issues than the run read")
 
     def describe(self, release, previous, behind, items):
         issues = sum(item.kind == "issue" for item in items)
@@ -276,15 +294,21 @@ class Run:
             node = graphql(ITEMS_QUERY, token, id=item.node_id)["node"]
             for entry in node["projectItems"]["nodes"]:
                 if entry["project"]["id"] == PROJECT_ID:
-                    graphql(ARCHIVE_MUTATION, token, project=PROJECT_ID, item=entry["id"])
-                    time.sleep(PAUSE_SECONDS)
+                    self.archive_entry(item, entry["id"], token)
         except GhError as error:
             self.failures.append(f"not archived: {self.repo}#{item.number}: {error}")
+
+    def archive_entry(self, item, entry_id, token):
+        if self.options.dry_run:
+            print(f"  would archive {item.kind} #{item.number}")
+            return
+        graphql(ARCHIVE_MUTATION, token, project=PROJECT_ID, item=entry_id)
+        time.sleep(PAUSE_SECONDS)
 
     def process(self, index, release):
         for item in self.release_items(index):
             labelled = self.label(release, item)
-            if not self.options.archive or self.options.dry_run:
+            if not self.options.archive:
                 continue
             if labelled:
                 self.archive(item)

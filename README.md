@@ -237,7 +237,8 @@ jobs:
 ```
 
 To label past releases, run `scripts/label_release.py --repo ZirekHQ/<repo> --backfill --dry-run`, check the plan, then
-run it without `--dry-run`. Backfill archives nothing unless `--archive` is given. The workflow adds labels with
+run it without `--dry-run`. Backfill archives nothing unless `--archive` is given; with `--archive`, a dry run also
+lists each item on the roadmap project that it would archive. The workflow adds labels with
 `GITHUB_TOKEN`, which starts no other workflow. A backfill with a personal token does: each label it adds to a pull
 request starts every workflow of that pull request that runs on the `labeled` event, including workflows that have
 since left the default branch.
