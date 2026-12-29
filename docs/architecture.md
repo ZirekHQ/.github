@@ -14,6 +14,7 @@ flowchart LR
     dengjen["dengjen<br/>engine and frontends"]
     router["dengjen-phonemizer<br/>(crate in dengjen)"]
     edeng["eDeng<br/>text to phonemes"]
+    wasm["edeng-wasm<br/>(crate in eDeng)<br/>draft packs in a browser"]
     oxide["espeak-ng-oxide<br/>bridge, GPL, retiring"]
     tashkeel["dengjen-tashkeel<br/>Arabic diacritics"]
     sonic["libsonic-rs<br/>speed and pitch"]
@@ -23,12 +24,16 @@ flowchart LR
     dengjen --> router
     router -->|languages eDeng has| edeng
     router -.->|other languages, espeak feature only| oxide
+    wasm --> edeng
     dengjen --> tashkeel
     dengjen --> sonic
     voices -->|ONNX voices| dengjen
 ```
 
-- Text reaches phonemes only through `dengjen-phonemizer` ([0005](decisions/0005-dengjen-holds-no-phoneme-code.md)).
+- In dengjen, text reaches phonemes only through `dengjen-phonemizer`
+  ([0005](decisions/0005-dengjen-holds-no-phoneme-code.md)).
+- `edeng-wasm` checks a draft language pack and reads text with it in a browser. dengjen does not use it. The planned
+  volunteer site of dengjen-werger will (dengjen-werger#163).
 - The dotted line is the bridge. It exists only in builds with dengjen's `espeak` feature, never in App Store builds,
   and loses one language at a time ([0004](decisions/0004-espeak-ng-oxide-is-a-bridge.md)).
   The diagram shows the target: dengjen still uses the C eSpeak NG library until dengjen#766.
@@ -40,6 +45,7 @@ flowchart LR
 | Feature | Owner | Copies to remove |
 | --- | --- | --- |
 | Text to phonemes: normalization, lexicons, stress, homographs | eDeng | dengjen Hebrew, Chinese, Japanese phonemizers (eDeng#88, #89) |
+| Checking a draft language pack in a browser | eDeng (`edeng-wasm`, eDeng#227) | |
 | Choosing a language's phonemizer | dengjen (`dengjen-phonemizer`) | Per-voice choice still to do (dengjen#772) |
 | Languages eDeng does not have yet | espeak-ng-oxide (bridge) | C eSpeak NG in dengjen (dengjen#766), then oxide itself (dengjen#767) |
 | Arabic diacritization | dengjen-tashkeel. eDeng's Arabic pack, `edeng-arb` (eDeng#87), reads only text with all its vowel marks | dengjen-tashkeel, once eDeng's planned vowel-mark model ships (eDeng#11) |
